@@ -171,46 +171,12 @@ noted).
 Paper trades only take live calls no more than 7 days old, and never buy when the last close is already at
 or below the call's stop.
 
-Schedule it every weekday morning, either with Windows Task Scheduler:
+Schedule it every weekday morning with Windows Task Scheduler:
 
 ```powershell
 schtasks /Create /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 08:45 /TN "Stock desk briefing" `
   /TR "cmd /c cd /d \"D:\GenAI Projects\stock-research-desk\" && uv run desk brief"
 ```
-
-or with GitHub Actions:
-
-```yaml
-on: { schedule: [{ cron: "15 3 * * 1-5" }] }   # 08:45 IST
-jobs:
-  brief:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: uv sync && uv run desk brief
-        env: { GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
-      - uses: actions/upload-artifact@v4
-        with: { name: briefing, path: data/briefings/ }
-```
-
-## CLI
-
-| Command | What it does | Model calls |
-|---|---|---|
-| `desk research TICKER [--as-of D] [--blind] [--rounds N] [--open]` | the full desk | 4 + 2×rounds + 2 |
-| `desk resume RUN_ID` | continue a stopped run | only the missing steps |
-| `desk runs` | recent runs and their status | 0 |
-| `desk quote TICKER` | quant model and key numbers | 0 |
-| `desk indicator TICKER "EXPR"` | evaluate a custom indicator in the sandbox | 0 |
-| `desk backtest TICKER --strategy quant\|sma_cross\|rsi\|momentum\|buy_hold\|all` | honest backtest | 0 |
-| `desk replay TICKER [--count N --every D \| --dates ...] [--rounds 1]` | blind point-in-time replays | per date |
-| `desk replay TICKER --quant-only --count 20` | quant baseline on past dates | 0 |
-| `desk scorecard [--ticker T]` | grade past calls | 0 |
-| `desk paper apply\|show\|update` | paper trading | 0 |
-| `desk brief [--no-ai]` | daily briefing | 0-1 |
-| `desk ingest TICKER FILES...` | add documents for retrieval | 0 |
-| `desk usage` | model calls made today | 0 |
 
 ## The app
 
@@ -268,16 +234,3 @@ custom indicator, so the tests check that:
   real edge from noise;
 - the paper account's cash adds up, and stale calls or buys under the stop are refused;
 - a briefing summary line with an invented number is dropped.
-
-## Limitations
-
-- **Not advice.** A few minutes of automated research on free data is not due diligence.
-- Yahoo's data is unofficial and sometimes wrong (see the data-quality flags); Google News results vary.
-- Statement history on Yahoo is short (4-5 years) and has no filing dates, so the point-in-time rule uses a
-  fixed 60-day lag. The quant backtest uses only the technical part of the score, because older fundamentals
-  can't be reconstructed reliably from free data.
-- Blind mode reduces but can't remove the model's memory: sector, ratios and headlines can still hint at
-  the company.
-- The scorecard needs dozens of graded calls before a hit rate means much; each blind AI replay costs about
-  8 model calls, so on the free tier build the baseline with `--quant-only` and replay a few dates per day.
-- The word list is crude; that's why the Sentiment Analyst's scores are compared with it, not replaced by it.
